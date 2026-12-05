@@ -196,3 +196,16 @@ export const rosterFilterSchema = z.object({
 });
 
 export type RosterFilter = z.infer<typeof rosterFilterSchema>;
+
+// Sales meeting booking. Everything from the booking form gets checked here first.
+export const bookingSchema = z.object({
+  slotId: z.string().min(1, "Pick a time first."),
+  name: z.string().trim().min(2, "Please enter your name.").max(80),
+  email: emailSchema,
+});
+
+export const meetingSlotSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date."),
+  time: z.string().regex(/^\d{2}:\d{2}$/, "Pick a time."),
+  minutes: z.coerce.number().int().min(15).max(120),
+});

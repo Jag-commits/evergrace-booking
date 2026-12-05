@@ -35,7 +35,7 @@ export type Viewer = {
 // spec §6.3.
 // ---------------------------------------------------------------------------
 
-function hashToken(token: string): string {
+export function hashToken(token: string): string {
   return createHash("sha256").update(`${token}${env.authSecret}`).digest("hex");
 }
 

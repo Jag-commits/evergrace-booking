@@ -44,6 +44,8 @@ model User {
   savedVideos       SavedVideo[]
   lessonCompletions LessonCompletion[]
   sessions          Session[]
+  hostedSlots       MeetingSlot[]
+  bookings          Booking[]
 
   @@index([lastActiveAt])
 }
@@ -307,4 +309,50 @@ model TeamMember {
   photoUrl String?
   initials String  @default("")
   order    Int
+}
+
+// ---------------------------------------------------------------------------
+// Sales meeting booking (COMP 370 final project)
+// ---------------------------------------------------------------------------
+
+// A time staff opened up for a call.
+// Host is optional (aggregation): if the staff account is deleted the slot stays and just loses its host.
+model MeetingSlot {
+  id        String   @id @default(cuid())
+  startsAt  DateTime
+  minutes   Int      @default(30)
+  hostId    String?
+  host      User?    @relation(fields: [hostId], references: [id], onDelete: SetNull)
+  booking   Booking?
+  createdAt DateTime @default(now())
+
+  @@index([startsAt])
+}
+
+// One booking per slot. slotId is @unique so the database itself stops double-booking,
+// and onDelete: Cascade is the composition, since a booking means nothing without its slot.
+model Booking {
+  id        String      @id @default(cuid())
+  slotId    String      @unique
+  slot      MeetingSlot @relation(fields: [slotId], references: [id], onDelete: Cascade)
+  userId    String? // null when a visitor books without an account
+  user      User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name      String
+  email     String
+  status    String      @default("PENDING") // BookingStatus
+  tokenHash String      @unique // for the confirm link in the email
+  expiresAt DateTime // pending bookings let go of the slot after this
+  createdAt DateTime    @default(now())
+
+  @@index([email])
+}
+
+// Every time someone tries to book we save one of these, so we can rate limit by IP.
+model BookingAttempt {
+  id        String   @id @default(cuid())
+  ip        String
+  email     String
+  createdAt DateTime @default(now())
+
+  @@index([ip, createdAt])
 }

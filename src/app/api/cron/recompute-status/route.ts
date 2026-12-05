@@ -36,15 +36,24 @@ export async function POST(request: NextRequest) {
     counts[deriveMemberStatus({ lastActiveAt: member.lastActiveAt, averageProgress }, now)] += 1;
   }
 
-  const [sessions, tokens] = await Promise.all([
+  const dayAgo = new Date(now.getTime() - 86_400_000);
+  const [sessions, tokens, bookings, attempts] = await Promise.all([
     prisma.session.deleteMany({ where: { expires: { lt: now } } }),
     prisma.magicLinkToken.deleteMany({ where: { expires: { lt: now } } }),
+    // booking feature: unconfirmed bookings that timed out, and rate limit rows older than a day
+    prisma.booking.deleteMany({ where: { status: "PENDING", expiresAt: { lt: now } } }),
+    prisma.bookingAttempt.deleteMany({ where: { createdAt: { lt: dayAgo } } }),
   ]);
 
   return NextResponse.json({
     ranAt: now.toISOString(),
     members: members.length,
     statuses: counts,
-    pruned: { sessions: sessions.count, magicLinkTokens: tokens.count },
+    pruned: {
+      sessions: sessions.count,
+      magicLinkTokens: tokens.count,
+      expiredBookings: bookings.count,
+      bookingAttempts: attempts.count,
+    },
   });
 }

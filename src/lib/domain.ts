@@ -293,6 +293,75 @@ export function lastActiveLabel(date: Date, now: Date = new Date()): string {
   return `${days} days ago`;
 }
 
+// ---------------------------------------------------------------------------
+// Sales meeting booking (COMP 370 final project)
+// Just the rules here, no database stuff, so they're easy to test.
+// ---------------------------------------------------------------------------
+
+export const BOOKING_STATUSES = ["PENDING", "BOOKED"] as const;
+export type BookingStatus = (typeof BOOKING_STATUSES)[number];
+
+// How long someone has to click the confirm link before the slot opens back up.
+export const PENDING_MINUTES = 15;
+// Countermeasure numbers from our misuse case.
+export const MAX_ATTEMPTS_PER_HOUR = 3; // per IP address
+export const MAX_BOOKINGS_PER_EMAIL = 2; // e.g. one for you and one for your partner
+
+type BookingLike = { status: string; expiresAt: Date };
+
+// A pending booking that nobody confirmed in time.
+export function isBookingExpired(booking: BookingLike, now: Date = new Date()): boolean {
+  return booking.status === "PENDING" && booking.expiresAt < now;
+}
+
+// Booked or still waiting on the email, either way it's holding the slot.
+export function isBookingActive(booking: BookingLike, now: Date = new Date()): boolean {
+  return !isBookingExpired(booking, now);
+}
+
+// A slot is open if it's in the future and nobody is holding it.
+export function isSlotAvailable(
+  slot: { startsAt: Date; booking: BookingLike | null },
+  now: Date = new Date(),
+): boolean {
+  if (slot.startsAt <= now) return false;
+  if (slot.booking === null) return true;
+  return isBookingExpired(slot.booking, now);
+}
+
+export function isRateLimited(attemptsInLastHour: number): boolean {
+  return attemptsInLastHour > MAX_ATTEMPTS_PER_HOUR;
+}
+
+export function hasTooManyBookings(activeBookingsForEmail: number): boolean {
+  return activeBookingsForEmail >= MAX_BOOKINGS_PER_EMAIL;
+}
+
+export function pendingExpiry(now: Date = new Date()): Date {
+  return new Date(now.getTime() + PENDING_MINUTES * 60_000);
+}
+
+// e.g. "Monday, December 7, 2026 at 10:00 AM"
+export function formatMeetingTime(date: Date): string {
+  return date.toLocaleString("en-US", { dateStyle: "full", timeStyle: "short" });
+}
+
+// Groups slots by day so the calendar can show one button per date.
+// Each slot needs a day key, like toDayKey(slot.startsAt).
+export function groupSlotsByDay<T extends { day: string }>(slots: T[]): { day: string; slots: T[] }[] {
+  const days: { day: string; slots: T[] }[] = [];
+  for (const slot of slots) {
+    const key = slot.day;
+    let group = days.find((d) => d.day === key);
+    if (!group) {
+      group = { day: key, slots: [] };
+      days.push(group);
+    }
+    group.slots.push(slot);
+  }
+  return days;
+}
+
 export function slugify(input: string): string {
   return input
     .toLowerCase()

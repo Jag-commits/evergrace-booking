@@ -12,6 +12,7 @@ const NAV = [
   { href: "/library", label: "Video Library" },
   { href: "/about", label: "About Us" },
   { href: "/blog", label: "Blog" },
+  { href: "/book", label: "Book a Call" },
 ];
 
 export function SiteHeader({ viewer }: { viewer: Viewer | null }) {

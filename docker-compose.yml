@@ -20,6 +20,8 @@ services:
       # here does nothing against an already-initialized volume; see
       # database/init.sql for how to apply schema changes after that.
       - ./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./database/migrations/02_add_plan_catalog.sql:/docker-entrypoint-initdb.d/02-add-plan-catalog.sql:ro
+      - ./database/migrations/03_add_meeting_booking.sql:/docker-entrypoint-initdb.d/03-add-meeting-booking.sql:ro
     networks:
       - evergrace-net
     # No `ports:` mapping on purpose — db is reachable only from other

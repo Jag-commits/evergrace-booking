@@ -8,7 +8,11 @@ import {
   computeStreak,
   deriveMemberStatus,
   formatDuration,
+  formatMeetingTime,
   INTENSITY_LABEL,
+  isBookingActive,
+  isSlotAvailable,
+  toDayKey,
   STANCE_LABEL,
   type AccessLevel,
   type Intensity,
@@ -841,4 +845,67 @@ export async function getLevelsWithVideos() {
       levelId: v.levelId,
     })),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Sales meeting booking (COMP 370 final project)
+// ---------------------------------------------------------------------------
+
+export type OpenSlot = { id: string; day: string; dayLabel: string; timeLabel: string; minutes: number };
+
+// Future slots that nobody is holding, already formatted for the calendar.
+export async function getOpenSlots(): Promise<OpenSlot[]> {
+  const now = new Date();
+  const slots = await prisma.meetingSlot.findMany({
+    where: { startsAt: { gt: now } },
+    include: { booking: true },
+    orderBy: { startsAt: "asc" },
+  });
+
+  return slots
+    .filter((slot) => isSlotAvailable(slot, now))
+    .map((slot) => ({
+      id: slot.id,
+      day: toDayKey(slot.startsAt),
+      dayLabel: slot.startsAt.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }),
+      timeLabel: slot.startsAt.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
+      minutes: slot.minutes,
+    }));
+}
+
+export type AdminSlotRow = {
+  id: string;
+  when: string;
+  minutes: number;
+  host: string | null;
+  state: "Open" | "Pending" | "Booked";
+  bookedBy: string | null;
+};
+
+// Everything from today on, for the staff Meetings page.
+export async function getAdminSlots(): Promise<AdminSlotRow[]> {
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const slots = await prisma.meetingSlot.findMany({
+    where: { startsAt: { gte: startOfToday } },
+    include: { booking: true, host: { select: { email: true, name: true } } },
+    orderBy: { startsAt: "asc" },
+  });
+
+  return slots.map((slot) => {
+    let state: AdminSlotRow["state"] = "Open";
+    let bookedBy: string | null = null;
+    if (slot.booking && isBookingActive(slot.booking, now)) {
+      state = slot.booking.status === "BOOKED" ? "Booked" : "Pending";
+      bookedBy = `${slot.booking.name} (${slot.booking.email})`;
+    }
+    return {
+      id: slot.id,
+      when: formatMeetingTime(slot.startsAt),
+      minutes: slot.minutes,
+      host: slot.host ? (slot.host.name ?? slot.host.email) : null,
+      state,
+      bookedBy,
+    };
+  });
 }
